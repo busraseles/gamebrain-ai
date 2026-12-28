@@ -33,4 +33,16 @@ pip install -r requirements.txt
 
 ## Project Status
 
-Under development.
+### Task 001 - Completed
+
+- Development environment setup
+- Modular project structure
+- Pygame simulation window
+- Vehicle class implementation
+- Keyboard-based vehicle control
+- Vector-based movement and rotation
+- Unit testing (8 tests passed)
+
+### Next Task
+
+Racing track and vehicle physics.
