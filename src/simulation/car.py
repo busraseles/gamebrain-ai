@@ -4,17 +4,27 @@ from src.config import (
     CAR_WIDTH,
     CAR_HEIGHT,
     CAR_COLOR,
-    CAR_SPEED,
-    CAR_ROTATION_SPEED,
+    CAR_MAX_SPEED,
+    CAR_ACCELERATION,
+    CAR_BRAKE_FORCE,
+    CAR_FRICTION,
+    CAR_STEERING_SPEED,
 )
 
 
 class Car:
 
     def __init__(self, x, y):
+
         self.position = pygame.Vector2(x, y)
-        self.angle = 0
-        self.speed = CAR_SPEED
+        self.angle = 0.0
+
+        self.speed = 0.0
+        self.max_speed = CAR_MAX_SPEED
+        self.acceleration = CAR_ACCELERATION
+        self.brake_force = CAR_BRAKE_FORCE
+        self.friction = CAR_FRICTION
+        self.steering_speed = CAR_STEERING_SPEED
 
         self.image = pygame.Surface(
             (CAR_WIDTH, CAR_HEIGHT),
@@ -28,7 +38,6 @@ class Car:
             border_radius=6
         )
 
-        # Front windshield
         pygame.draw.rect(
             self.image,
             (191, 219, 254),
@@ -36,32 +45,73 @@ class Car:
             border_radius=3
         )
 
-    def move(self, direction):
+    def accelerate(self, dt):
+
+        self.speed += self.acceleration * dt
+        self.speed = min(self.speed, self.max_speed)
+
+    def brake(self, dt):
+
+        self.speed -= self.brake_force * dt
+        self.speed = max(self.speed, 0.0)
+
+    def apply_friction(self, dt):
+
+        self.speed -= self.friction * dt
+        self.speed = max(self.speed, 0.0)
+
+    def steer(self, direction, dt):
+
+        if self.speed > 0:
+
+            speed_ratio = self.speed / self.max_speed
+
+            self.angle += (
+                direction
+                * self.steering_speed
+                * speed_ratio
+                * dt
+            )
+
+            self.angle %= 360
+
+    def move(self, dt):
+
         forward = pygame.Vector2(0, -1)
         forward = forward.rotate(-self.angle)
 
-        self.position += forward * self.speed * direction
+        self.position += forward * self.speed * dt
 
-    def rotate(self, direction):
-        self.angle += CAR_ROTATION_SPEED * direction
-        self.angle %= 360
+    def update(self, throttle, braking, steering, dt):
 
-    def handle_input(self):
+        if braking:
+            self.brake(dt)
+
+        elif throttle:
+            self.accelerate(dt)
+
+        else:
+            self.apply_friction(dt)
+
+        self.steer(steering, dt)
+        self.move(dt)
+
+    def handle_input(self, dt):
+
         keys = pygame.key.get_pressed()
 
-        if keys[pygame.K_a]:
-            self.rotate(1)
+        throttle = keys[pygame.K_w]
+        braking = keys[pygame.K_s]
 
-        if keys[pygame.K_d]:
-            self.rotate(-1)
+        steering = (
+            int(keys[pygame.K_a])
+            - int(keys[pygame.K_d])
+        )
 
-        if keys[pygame.K_w]:
-            self.move(1)
+        self.update(throttle, braking, steering, dt)
 
-        if keys[pygame.K_s]:
-            self.move(-1)
+    def get_rotated_image(self):
 
-    def draw(self, screen):
         rotated_image = pygame.transform.rotate(
             self.image,
             self.angle
@@ -70,5 +120,25 @@ class Car:
         rect = rotated_image.get_rect(
             center=self.position
         )
+
+        return rotated_image, rect
+
+    def get_collision_data(self):
+
+        rotated_image, rect = self.get_rotated_image()
+
+        mask = pygame.mask.from_surface(rotated_image)
+
+        return mask, rect
+
+    def reset(self, position, angle):
+
+        self.position = pygame.Vector2(position)
+        self.angle = angle
+        self.speed = 0.0
+
+    def draw(self, screen):
+
+        rotated_image, rect = self.get_rotated_image()
 
         screen.blit(rotated_image, rect)

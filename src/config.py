@@ -1,16 +1,79 @@
-# Window settings
+# Window configuration
 SCREEN_WIDTH = 1000
 SCREEN_HEIGHT = 700
 WINDOW_TITLE = "GameBrain AI"
 FPS = 60
 
-# Colors (RGB)
+
+# Color configuration
 BACKGROUND_COLOR = (30, 35, 40)
 CAR_COLOR = (59, 130, 246)
 WHITE = (255, 255, 255)
 
-# Car settings
+GRASS_COLOR = (35, 62, 48)
+ROAD_COLOR = (65, 70, 79)
+BORDER_COLOR = (230, 230, 230)
+
+
+# Vehicle dimensions
 CAR_WIDTH = 30
 CAR_HEIGHT = 50
-CAR_SPEED = 5
-CAR_ROTATION_SPEED = 3
+
+
+# Vehicle physics configuration
+CAR_MAX_SPEED = 300.0
+CAR_ACCELERATION = 180.0
+CAR_BRAKE_FORCE = 350.0
+CAR_FRICTION = 70.0
+CAR_STEERING_SPEED = 150.0
+
+
+# Track configuration
+TRACK_MARGIN = 60
+TRACK_WIDTH = 130
+TRACK_RADIUS = 100
+BORDER_WIDTH = 4
+
+
+# Window configuration
+SCREEN_WIDTH = 1000
+SCREEN_HEIGHT = 700
+WINDOW_TITLE = "GameBrain AI"
+FPS = 60
+
+
+# Color configuration
+BACKGROUND_COLOR = (30, 35, 40)
+CAR_COLOR = (59, 130, 246)
+WHITE = (255, 255, 255)
+
+GRASS_COLOR = (35, 62, 48)
+ROAD_COLOR = (65, 70, 79)
+BORDER_COLOR = (230, 230, 230)
+
+
+# Vehicle dimensions
+CAR_WIDTH = 30
+CAR_HEIGHT = 50
+
+
+# Vehicle physics configuration
+CAR_MAX_SPEED = 300.0
+CAR_ACCELERATION = 180.0
+CAR_BRAKE_FORCE = 350.0
+CAR_FRICTION = 70.0
+CAR_STEERING_SPEED = 150.0
+
+
+# Track configuration
+TRACK_MARGIN = 60
+TRACK_WIDTH = 130
+TRACK_RADIUS = 100
+BORDER_WIDTH = 4
+
+
+# Checkpoint configuration
+CHECKPOINT_COLOR = (250, 204, 21)
+CHECKPOINT_PASSED_COLOR = (34, 197, 94)
+CHECKPOINT_INACTIVE_COLOR = (120, 130, 140)
+CHECKPOINT_THICKNESS = 12

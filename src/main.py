@@ -5,54 +5,102 @@ from src.config import (
     SCREEN_HEIGHT,
     WINDOW_TITLE,
     FPS,
-    BACKGROUND_COLOR,
+    WHITE,
 )
 
 from src.simulation.car import Car
+from src.simulation.track import Track
+from src.simulation.checkpoint import CheckpointManager
 
 
 def main():
+
     pygame.init()
 
-    # Create window
     screen = pygame.display.set_mode(
         (SCREEN_WIDTH, SCREEN_HEIGHT)
     )
+
     pygame.display.set_caption(WINDOW_TITLE)
 
-    # FPS controller
     clock = pygame.time.Clock()
+    font = pygame.font.Font(None, 28)
 
-    # Create car
-    car = Car(
-        SCREEN_WIDTH // 2,
-        SCREEN_HEIGHT // 2
-    )
+    track = Track()
+    checkpoints = CheckpointManager(track)
 
+    car = Car(*track.start_position)
+    car.angle = track.start_angle
+
+    collision_count = 0
     running = True
 
-    print("GameBrain AI started successfully!")
-
-    # Game loop
     while running:
+
+        dt = min(clock.tick(FPS) / 1000.0, 0.05)
+
         for event in pygame.event.get():
+
             if event.type == pygame.QUIT:
                 running = False
 
-        # Update car
-        car.handle_input()
+        # Save previous position
+        previous_position = car.position.copy()
 
-        # Draw background
-        screen.fill(BACKGROUND_COLOR)
+        # Update vehicle physics
+        car.handle_input(dt)
 
-        # Draw car
+        # Collision detection
+        if track.check_collision(car):
+
+            collision_count += 1
+
+            print(
+                f"Collision detected! Total: {collision_count}"
+            )
+
+            car.reset(
+                track.start_position,
+                track.start_angle
+            )
+
+            checkpoints.reset_progress()
+
+        else:
+
+            # Update checkpoint progress
+            checkpoints.update(
+                previous_position,
+                car
+            )
+
+        # Render simulation
+        track.draw(screen)
+        checkpoints.draw(screen)
         car.draw(screen)
 
-        # Update display
-        pygame.display.flip()
+        # HUD
+        hud_items = [
+            f"Speed: {car.speed:.1f} px/s",
+            f"Collisions: {collision_count}",
+            f"Laps: {checkpoints.lap_count}",
+            f"Checkpoint: {checkpoints.next_checkpoint + 1}/4",
+        ]
 
-        # Limit FPS
-        clock.tick(FPS)
+        for index, item in enumerate(hud_items):
+
+            text = font.render(
+                item,
+                True,
+                WHITE
+            )
+
+            screen.blit(
+                text,
+                (15 + index * 240, 15)
+            )
+
+        pygame.display.flip()
 
     pygame.quit()
 
