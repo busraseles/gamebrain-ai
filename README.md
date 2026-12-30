@@ -1,125 +1,122 @@
 
 # GameBrain AI
 
-## Reinforcement Learning Based Autonomous Racing
-
-GameBrain AI is a 2D autonomous racing simulation designed to explore reinforcement learning, virtual sensors, vehicle dynamics, reward engineering, and intelligent decision-making.
-
-The project aims to train an autonomous racing agent using Proximal Policy Optimization (PPO) in a custom Gymnasium environment built with Python and Pygame.
-
-## Project Status
+### Reinforcement Learning Based Autonomous Racing
 
 ![Python](https://img.shields.io/badge/Python-3.11-blue)
 ![Pygame](https://img.shields.io/badge/Pygame-2.6.1-green)
-![Gymnasium](https://img.shields.io/badge/Gymnasium-Integrated-orange)
-![Tests](https://img.shields.io/badge/Tests-114%20Passed-brightgreen)
-![Version](https://img.shields.io/badge/Version-0.4.0-blue)
+![Gymnasium](https://img.shields.io/badge/Gymnasium-RL-orange)
+![Tests](https://img.shields.io/badge/Tests-211%20Passed-brightgreen)
+![Version](https://img.shields.io/badge/Version-0.5.0-blue)
 ![Status](https://img.shields.io/badge/Status-In%20Development-yellow)
+
+## Overview
+
+GameBrain AI is a reinforcement learning project focused
+on developing an autonomous racing agent capable of
+learning safe and efficient driving strategies within
+a custom-built 2D simulation environment.
+
+The project combines vehicle physics, virtual LiDAR,
+geometric progress tracking, reward engineering,
+and a Gymnasium-compatible reinforcement learning
+environment.
+
+The primary objective is to train an autonomous agent
+using Proximal Policy Optimization (PPO) without
+relying on predefined driving rules.
 
 ## Project Objectives
 
-- Develop a custom autonomous racing simulation.
-- Implement vehicle physics and collision detection.
-- Simulate virtual LiDAR sensors using ray casting.
-- Build a normalized observation pipeline.
-- Develop a Gymnasium-compatible reinforcement learning environment.
-- Design an effective reward function.
+- Develop a custom autonomous racing simulator.
+- Implement realistic basic vehicle dynamics.
+- Simulate environmental perception using virtual LiDAR.
+- Build a Gymnasium-compatible RL environment.
+- Design a modular reward engineering architecture.
+- Investigate and mitigate reward hacking.
 - Train an autonomous racing agent using PPO.
-- Optimize simulation and training performance.
-- Evaluate agent behavior using measurable performance metrics.
+- Evaluate driving safety and learning performance.
+- Maintain a modular and testable codebase.
 
 ## Technology Stack
 
 | Technology | Purpose |
 |---|---|
-| Python | Core programming language |
+| Python 3.11 | Core development |
 | Pygame | Simulation and visualization |
-| NumPy | Numerical operations |
+| NumPy | Numerical computation |
 | Gymnasium | Reinforcement learning environment |
 | Pytest | Automated testing |
-| Git | Version control |
-| GitHub | Source code management |
+| Git & GitHub | Version control |
+| Stable-Baselines3 | Planned PPO training |
+| PyTorch | Planned neural network training |
 
-Planned technologies:
+## System Architecture
 
-- Stable-Baselines3
-- PyTorch
-- TensorBoard
-- Matplotlib
+```mermaid
+flowchart TD
+    A[Simulation Environment] --> B[Vehicle Physics]
+    A --> C[Track and Checkpoints]
+    A --> D[Virtual LiDAR]
+    B --> E[Observation Builder]
+    D --> E
+    B --> F[Reward Engine]
+    C --> F
+    D --> F
+    E --> G[Gymnasium Environment]
+    F --> G
+    G --> H[PPO Agent - Planned]
+    H --> I[Action Selection]
+    I --> A
+```
 
-## Current Features
+## Core Features
 
-### Vehicle Physics
+### Vehicle Simulation
 
 - Acceleration and braking
-- Friction-based deceleration
+- Friction and speed limitations
 - Speed-dependent steering
-- Delta-time-based movement
-- Maximum speed constraints
-- Vehicle rotation
-- Vehicle reset mechanism
-
-### Racing Track
-
-- Custom 2D racing track
-- Pixel-mask-based collision detection
-- Inner and outer track boundaries
+- Frame-independent movement
+- Pixel-mask collision detection
 - Direction-sensitive checkpoints
-- Sequential checkpoint validation
 - Lap completion tracking
 
 ### Virtual LiDAR
 
-The vehicle uses nine virtual LiDAR rays to detect surrounding obstacles.
+The vehicle uses nine virtual LiDAR rays to perceive
+its surroundings.
 
 | Parameter | Value |
-|---|---|
+|---|---:|
 | Number of rays | 9 |
 | Field of view | 180 degrees |
 | Maximum range | 250 pixels |
 | Ray step size | 2 pixels |
-| Sensor origin | Vehicle center |
 
-The LiDAR system uses ray casting to calculate obstacle distances from the track collision mask.
+LiDAR distances are normalized before being included
+in the observation vector.
 
 ### Observation Space
 
-The observation vector contains ten normalized numerical features:
+The environment provides a continuous observation
+vector containing ten normalized values.
 
-- Nine LiDAR distance measurements
-- One vehicle speed measurement
+- Nine virtual LiDAR distances
+- One normalized vehicle speed
 
-Observation structure:
+Observation shape: `(10,)`
 
-```text
-[
-    lidar_0,
-    lidar_1,
-    lidar_2,
-    lidar_3,
-    lidar_4,
-    lidar_5,
-    lidar_6,
-    lidar_7,
-    lidar_8,
-    normalized_speed
-]
-```
+Data type: `float32`
 
-| Property | Value |
-|---|---|
-| Space type | Box |
-| Shape | (10,) |
-| Data type | float32 |
-| Minimum value | 0.0 |
-| Maximum value | 1.0 |
+Value range: `[0, 1]`
 
 ### Action Space
 
 The environment uses seven discrete actions.
 
-| Action ID | Description |
-|---|---|
+| Action | Description |
+|---:|---|
 | 0 | Coast |
 | 1 | Accelerate |
 | 2 | Brake |
@@ -128,160 +125,276 @@ The environment uses seven discrete actions.
 | 5 | Accelerate and steer left |
 | 6 | Accelerate and steer right |
 
-Action space:
+## Reward Engineering
 
-```python
-spaces.Discrete(7)
-```
+The reward system combines dense and sparse rewards
+to encourage safe forward movement, efficient driving,
+checkpoint completion, and successful lap completion.
 
-### Gymnasium Environment
-
-The custom `RacingEnv` class integrates the simulation with the standard Gymnasium API.
-
-Implemented methods:
-
-- `reset()`
-- `step()`
-- `render()`
-- `close()`
-
-Additional capabilities:
-
-- Episode management
-- Seed-based reproducibility
-- Observation validation
-- Action decoding and validation
-- Reward calculation
-- Termination and truncation handling
-- Environment compatibility validation
-
-### Episode Lifecycle
-
-An episode begins with the vehicle at its initial track position.
-
-The episode terminates when:
-
-- The vehicle collides with a track boundary.
-- The vehicle completes a full lap.
-
-The episode is truncated when:
-
-- The maximum step limit is reached.
-- The visualization window is closed during a step.
-
-The default maximum episode length is 3,000 simulation steps.
-
-### Baseline Reward System
-
-The current reward function provides a baseline for future reward engineering.
-
-| Event | Reward |
-|---|---:|
-| Normal simulation step | 0 |
-| Checkpoint passed | +10 |
-| Lap completion bonus | +50 |
-| Collision | -20 |
-
-Completing the final checkpoint and a full lap produces a combined reward of +60.
-
-This reward system will be improved during Task 005.
-
-### Rendering Modes
-
-The environment supports three operating modes.
-
-| Mode | Description |
-|---|---|
-| Human | Real-time Pygame visualization |
-| Headless | Simulation without opening a window |
-| RGB Array | Returns the rendered frame as a NumPy array |
-
-RGB array properties:
-
-```text
-Shape: (700, 1000, 3)
-Data type: uint8
-```
-
-Headless mode removes visualization overhead and allows the simulation to run faster during reinforcement learning training.
-
-## System Architecture
+### Reward Architecture
 
 ```mermaid
 flowchart TD
-    A[Agent] --> B[Gymnasium Racing Environment]
-    B --> C[Action Decoder]
-    C --> D[Vehicle Physics]
-    D --> E[Track and Collision Detection]
-    D --> F[Virtual LiDAR]
-    E --> G[Checkpoint Manager]
-    E --> H[Reward Calculator]
-    G --> H
-    F --> I[Observation Builder]
-    D --> I
-    I --> J[Observation Vector]
-    H --> K[Reward and Episode Status]
-    J --> A
-    K --> A
+    A[Simulation State] --> B[Progress Tracker]
+    A --> C[Driving Reward]
+    A --> D[Penalty Reward]
+    A --> E[Checkpoint Events]
+    B --> F[Reward Calculator]
+    C --> F
+    D --> F
+    E --> F
+    G[Reward Configuration] --> F
+    F --> H[Collision Override]
+    H --> I[Final Reward]
+    H --> J[Reward Breakdown]
 ```
 
-## Reinforcement Learning Pipeline
+### Reward Configuration
 
-```mermaid
-flowchart LR
-    A[Observation] --> B[Agent]
-    B --> C[Action]
-    C --> D[Environment]
-    D --> E[Reward]
-    D --> F[Next Observation]
-    E --> B
-    F --> B
+| Component | Weight or Value |
+|---|---:|
+| Progress reward | 0.20 |
+| Speed reward | 0.05 |
+| Checkpoint reward | +10.00 |
+| Lap reward | +50.00 |
+| Collision penalty | -30.00 |
+| Wrong-direction weight | 0.30 |
+| Safety penalty weight | 0.10 |
+| Idle penalty | -0.05 |
+| Time penalty | -0.005 |
+
+Additional configuration:
+
+- Idle grace period: 60 steps
+- Idle speed threshold: 5 pixels/second
+- Critical clearance: 30 pixels
+- Safe clearance: 80 pixels
+
+### Geometric Progress Tracking
+
+Track progress is calculated by projecting the vehicle
+position onto a closed reference path.
+
+The progress tracker supports:
+
+- Forward progress detection
+- Wrong-direction detection
+- Finish-line wraparound
+- Normalized track progress
+- Segment projection
+- Physical displacement clipping
+
+Progress clipping limits the reward contribution
+to physically plausible movement distances.
+
+### Driving Reward
+
+Speed rewards depend on forward progress and
+environmental clearance.
+
+This design discourages agents from collecting speed
+rewards without making meaningful forward progress.
+
+### Penalty Engineering
+
+The penalty module includes:
+
+- Collision penalties
+- Wrong-direction penalties
+- Idle penalties
+- Time penalties
+
+A decaying idle counter reduces the advantage of
+brief movements used to avoid inactivity penalties.
+
+### Collision Override
+
+When a collision occurs, other reward components
+are overridden and the final step reward is set
+to the configured collision penalty.
+
+## Reward Validation
+
+The reward engine was evaluated using controlled
+behavior scenarios.
+
+| Scenario | Sparse Baseline | Reward V1 | Reward V2 |
+|---|---:|---:|---:|
+| Idle vehicle | 0.00 | -2.55 | -2.55 |
+| Forward movement | 0.00 | 11.2917 | 11.2917 |
+| Wrong direction | 0.00 | -10.60 | -15.65 |
+| Collision | -20.00 | -20.00 | -30.00 |
+| Checkpoint passed | 10.00 | 10.1356 | 10.1356 |
+| Lap completed | 60.00 | 60.1356 | 60.1356 |
+
+Idle, forward, and wrong-direction scenarios use
+100 simulation steps. Event-based scenarios use
+a single controlled step.
+
+## Reward Hacking Analysis
+
+Several synthetic scenarios were evaluated to identify
+unintended reward incentives.
+
+| Experiment | Reward V1 | Reward V2 |
+|---|---:|---:|
+| Oscillation return | +4.0000 | -6.0000 |
+| Idle exploitation advantage | 27.0902 | 0.1402 |
+| Collision trade-off return | +9.4000 | -0.6000 |
+
+### Results
+
+- Tested oscillation behavior no longer produces
+  a positive total reward.
+- Idle exploitation advantage was reduced by
+  approximately 99.48%.
+- The tested collision trade-off produces a
+  negative total return.
+- Projection clipping reduced a sampled raw
+  progress jump of 119.4975 pixels to 1 pixel.
+
+These experiments validate specific controlled
+scenarios and do not guarantee the elimination
+of all possible reward hacking strategies.
+
+## Random Agent Baseline
+
+A random agent was evaluated across 20 episodes
+using reproducible action-space seeds.
+
+Base seed: 42
+
+Maximum episode length: 3000 steps
+
+| Metric | Reward V1 | Reward V2 |
+|---|---:|---:|
+| Mean reward | -9.0313 | -19.1038 |
+| Reward standard deviation | 1.7691 | 1.7391 |
+| Mean episode length | 776.65 | 776.65 |
+| Mean speed | 35.4444 | 35.4444 |
+| Collision rate | 100% | 100% |
+| Lap completion rate | 0% | 0% |
+| Mean checkpoints | 0 | 0 |
+
+The reward difference reflects changes in reward
+configuration rather than improved or degraded
+physical driving behavior.
+
+Reward V2 will serve as the initial evaluation
+baseline for future PPO experiments.
+
+### Evaluation Reports
+
+- `reports/random_agent_v1.json`
+- `reports/random_agent_baseline.json`
+
+## Environment Rendering
+
+Three rendering configurations are supported.
+
+| Mode | Description |
+|---|---|
+| None | Headless simulation |
+| human | Real-time Pygame visualization |
+| rgb_array | RGB image output |
+
+Headless simulation allows training without
+real-time rendering delays.
+
+## Performance Benchmark
+
+Benchmark configuration: 10,000 environment steps.
+
+| Metric | Version 0.4.0 | Version 0.5.0 |
+|---|---:|---:|
+| Total steps | 10,000 | 10,000 |
+| Execution time | 4.23 s | 7.35 s |
+| Steps per second | 2364.92 | 1360.50 |
+| Real-time speed ratio | 39.42x | 22.67x |
+| Estimated 1M steps | 7.05 min | 12.25 min |
+
+The additional reward calculations introduce
+computational overhead.
+
+Performance optimization is planned for a future
+development stage.
+
+These measurements represent environment throughput,
+not complete PPO training performance.
+
+## Automated Testing
+
+The project currently contains 211 passing tests.
+
+| Test Module | Tests |
+|---|---:|
+| Vehicle physics | 19 |
+| Track | 10 |
+| Checkpoints | 13 |
+| Virtual LiDAR | 18 |
+| Observation pipeline | 12 |
+| Gymnasium environment | 42 |
+| Progress tracker | 18 |
+| Driving reward | 22 |
+| Penalty reward | 20 |
+| Reward calculator | 33 |
+| Reward hacking regression | 4 |
+| Total | 211 |
+
+Latest test execution:
+
+```text
+211 passed in 2.15s
 ```
 
-The current implementation supports random agents.
-
-PPO-based policy training will be introduced in a future development stage.
+The environment also successfully passes the
+Gymnasium environment checker with render checking
+disabled for the headless validation.
 
 ## Project Structure
 
 ```text
 gamebrain-ai/
-|
-|-- assets/
-|
-|-- src/
-|   |-- __init__.py
-|   |-- config.py
-|   |-- main.py
-|   |
-|   |-- simulation/
-|   |   |-- __init__.py
-|   |   |-- car.py
-|   |   |-- track.py
-|   |   |-- checkpoint.py
-|   |   |-- lidar.py
-|   |   |-- observation.py
-|   |
-|   |-- environment/
-|       |-- __init__.py
-|       |-- racing_env.py
-|
-|-- scripts/
-|   |-- random_agent.py
-|   |-- visual_agent.py
-|   |-- benchmark_env.py
-|
-|-- tests/
-|   |-- test_car.py
-|   |-- test_track.py
-|   |-- test_checkpoint.py
-|   |-- test_lidar.py
-|   |-- test_observation.py
-|   |-- test_racing_env.py
-|
-|-- .gitignore
-|-- requirements.txt
-|-- README.md
+├── assets/
+├── reports/
+│   ├── random_agent_v1.json
+│   └── random_agent_baseline.json
+├── scripts/
+│   ├── random_agent.py
+│   ├── visual_agent.py
+│   ├── benchmark_env.py
+│   ├── analyze_baseline_reward.py
+│   ├── analyze_progress.py
+│   ├── analyze_driving_reward.py
+│   ├── analyze_penalty_reward.py
+│   ├── analyze_integrated_reward.py
+│   ├── analyze_reward_hacking.py
+│   ├── compare_reward_configs.py
+│   └── evaluate_random_agent.py
+├── src/
+│   ├── environment/
+│   │   ├── __init__.py
+│   │   └── racing_env.py
+│   ├── rewards/
+│   │   ├── __init__.py
+│   │   ├── reward_config.py
+│   │   ├── driving_reward.py
+│   │   ├── penalty_reward.py
+│   │   └── reward_calculator.py
+│   ├── simulation/
+│   │   ├── __init__.py
+│   │   ├── car.py
+│   │   ├── track.py
+│   │   ├── checkpoint.py
+│   │   ├── lidar.py
+│   │   ├── observation.py
+│   │   └── progress.py
+│   ├── config.py
+│   └── main.py
+├── tests/
+├── .gitignore
+├── requirements.txt
+└── README.md
 ```
 
 ## Installation
@@ -299,21 +412,21 @@ Create a virtual environment:
 python -m venv .venv
 ```
 
-Activate the virtual environment on Windows PowerShell:
+Activate the environment on Windows PowerShell:
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
 ```
 
-Install the dependencies:
+Install dependencies:
 
 ```bash
 python -m pip install -r requirements.txt
 ```
 
-## Running the Project
+## Usage
 
-### Manual Driving Simulation
+Run the manual driving simulation:
 
 ```bash
 python -m src.main
@@ -321,157 +434,89 @@ python -m src.main
 
 Controls:
 
-| Key | Action |
-|---|---|
-| W | Accelerate |
-| S | Brake |
-| A | Steer left |
-| D | Steer right |
-| L | Toggle LiDAR visualization |
+- W: Accelerate
+- S: Brake
+- A: Steer left
+- D: Steer right
+- L: Toggle LiDAR visualization
 
-### Random Agent
-
-Run the environment using randomly selected actions:
+Run the random agent:
 
 ```bash
 python -m scripts.random_agent
 ```
 
-### Visual Agent
-
-Observe a random agent interacting with the racing environment:
+Run visual agent simulation:
 
 ```bash
 python -m scripts.visual_agent
 ```
 
-### Headless Benchmark
-
-Measure simulation performance without rendering:
+Run the performance benchmark:
 
 ```bash
 python -m scripts.benchmark_env
 ```
 
-### Gymnasium Compatibility Check
+Analyze the integrated reward system:
 
 ```bash
-python -c "from gymnasium.utils.env_checker import check_env; from src.environment import RacingEnv; check_env(RacingEnv(), skip_render_check=True)"
+python -m scripts.analyze_integrated_reward
 ```
 
-### Automated Tests
-
-Run the complete test suite:
+Evaluate reward hacking scenarios:
 
 ```bash
-python -m pytest -v
+python -m scripts.analyze_reward_hacking
 ```
 
-Run only the environment tests:
+Generate a random agent evaluation report:
 
 ```bash
-python -m pytest tests/test_racing_env.py -v
+python -m scripts.evaluate_random_agent
 ```
 
-## Environment Usage Example
+Run automated tests:
 
-```python
-from src.environment import RacingEnv
-
-env = RacingEnv(render_mode=None)
-
-try:
-    observation, info = env.reset(seed=42)
-
-    terminated = False
-    truncated = False
-
-    while not (terminated or truncated):
-        action = env.action_space.sample()
-
-        observation, reward, terminated, truncated, info = (
-            env.step(action)
-        )
-
-    print("Episode completed.")
-    print("Total reward:", info["total_reward"])
-
-finally:
-    env.close()
+```bash
+python -m pytest -q
 ```
-
-## Performance Benchmark
-
-The following results were recorded during Task 004 using headless simulation and random actions.
-
-| Metric | Result |
-|---|---:|
-| Total simulation steps | 10,000 |
-| Completed episodes | 12 |
-| Execution time | 4.23 seconds |
-| Simulation throughput | 2,364.92 steps/second |
-| Speed relative to 60 Hz | 39.42x |
-| Estimated time for 1M steps | 7.05 minutes |
-
-These results represent environment execution performance only.
-
-Actual PPO training time will also include neural network inference, optimization, and other training-related computations.
-
-Benchmark results may vary depending on hardware and system conditions.
-
-## Automated Testing Results
-
-| Test Module | Passed Tests |
-|---|---:|
-| Vehicle Physics | 19 |
-| Racing Track | 10 |
-| Checkpoint Management | 13 |
-| Virtual LiDAR | 18 |
-| Observation Pipeline | 12 |
-| Gymnasium Environment | 42 |
-| **Total** | **114** |
-
-Current test success rate: **100%**
-
-The environment has also passed the Gymnasium Environment Checker.
-
-Human rendering and window closure have been manually verified.
 
 ## Development Roadmap
 
-| Task | Description | Status |
-|---|---|---|
-| 001 | Project Setup and Initial Simulation | Completed |
-| 002 | Racing Track and Vehicle Physics | Completed |
-| 003 | Virtual LiDAR and Observation Pipeline | Completed |
-| 004 | Gymnasium Reinforcement Learning Environment | Completed |
-| 005 | Reward Engineering | Planned |
-| 006 | PPO Agent Training | Planned |
-| 007 | Performance Optimization | Planned |
-| 008 | Agent Performance Analysis | Planned |
-| 009 | User Interface and Visualization | Planned |
-| 010 | Final Testing and Documentation | Planned |
+- [x] Task 001 - Project Setup and First Simulation
+- [x] Task 002 - Racing Track and Vehicle Physics
+- [x] Task 003 - Virtual LiDAR and Observation Pipeline
+- [x] Task 004 - Gymnasium Reinforcement Learning Environment
+- [x] Task 005 - Reward Engineering
+- [ ] Task 006 - PPO Training
+- [ ] Task 007 - Performance and Training Optimization
+- [ ] Task 008 - Model Evaluation and Performance Analysis
+- [ ] Task 009 - User Interface and Visualization
+- [ ] Task 010 - Final Testing and Documentation
 
 ## Current Limitations
 
-- The environment currently uses a single racing track.
-- Vehicle dynamics are simplified.
-- LiDAR uses fixed-step ray casting.
-- The reward function is currently sparse.
-- The observation vector does not include checkpoint direction.
-- PPO training has not yet been implemented.
-- Autonomous racing performance has not yet been evaluated.
-
-These limitations will be addressed where appropriate during future development stages.
+- Training has not yet started.
+- The simulation currently uses a fixed racing track.
+- The observation vector contains LiDAR and speed
+  but does not explicitly include heading or checkpoint
+  direction.
+- Reward coefficients require validation during training.
+- The idle exploitation advantage has been reduced
+  but not completely eliminated.
+- Reward regression tests cover specific scenarios.
+- Environment throughput requires further optimization.
+- Generalization to unseen tracks has not been evaluated.
 
 ## Author
 
-Büşra Seleş
+**Büşra Seleş**
 
 Computer Engineering
 
+Interests: Artificial Intelligence, Machine Learning,
+Reinforcement Learning, Robotics, Autonomous Systems
+and Software Engineering.
+
 GitHub: https://github.com/busraseles
-
-## Project Purpose
-
-This project is developed as a practical learning and engineering portfolio project focused on reinforcement learning, autonomous systems, virtual sensing, simulation, and artificial intelligence.

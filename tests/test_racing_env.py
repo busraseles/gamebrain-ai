@@ -231,17 +231,27 @@ def test_braking_action(env):
     assert env.car.speed < 100.0
 
 
+
 def test_normal_step(env):
+
     env.reset()
 
     observation, reward, terminated, truncated, info = (
         env.step(1)
     )
 
-    assert reward == 0.0
-    assert terminated is False
-    assert truncated is False
-    assert info["collision"] is False
+    components = info["reward_breakdown"]["components"]
+
+    assert reward == pytest.approx(-0.002995)
+
+    assert reward == pytest.approx(
+        sum(components.values())
+    )
+
+    assert components["progress_reward"] > 0
+
+    assert not terminated
+    assert not truncated
 
 
 # ==========================================
@@ -249,19 +259,31 @@ def test_normal_step(env):
 # ==========================================
 
 def test_collision_reward(env):
+
     env.reset()
 
     env.car.position = pygame.Vector2(10, 10)
 
     _, reward, terminated, truncated, info = env.step(0)
 
-    assert reward == -20.0
-    assert terminated is True
-    assert truncated is False
-    assert info["collision"] is True
+    assert reward == -30.0
+    assert terminated
+    assert info["collision"]
+
+    components = info["reward_breakdown"]["components"]
+
+    assert components["collision_penalty"] == -30.0
+
+    assert all(
+        value == 0.0
+        for name, value in components.items()
+        if name != "collision_penalty"
+    )
+
 
 
 def test_checkpoint_reward(env):
+
     env.reset()
 
     env.car.position = pygame.Vector2(875, 348)
@@ -270,14 +292,19 @@ def test_checkpoint_reward(env):
 
     _, reward, terminated, truncated, info = env.step(1)
 
-    assert reward == 10.0
-    assert info["checkpoint_passed"] is True
-    assert info["checkpoints_passed"] == 1
-    assert terminated is False
-    assert truncated is False
+    components = info["reward_breakdown"]["components"]
 
+    assert components["checkpoint_reward"] == 10.0
+
+    assert reward == pytest.approx(10.135605)
+
+    assert info["checkpoint_passed"]
+    assert info["checkpoints_passed"] == 1
+
+    assert not terminated
 
 def test_lap_completion_reward(env):
+
     env.reset()
 
     env.checkpoints.next_checkpoint = 3
@@ -289,31 +316,48 @@ def test_lap_completion_reward(env):
 
     _, reward, terminated, truncated, info = env.step(1)
 
-    assert reward == 60.0
-    assert info["lap_completed"] is True
-    assert info["lap_count"] == 1
-    assert terminated is True
-    assert truncated is False
+    components = info["reward_breakdown"]["components"]
 
+    assert components["checkpoint_reward"] == 10.0
+    assert components["lap_reward"] == 50.0
+
+    assert reward == pytest.approx(60.135605)
+
+    assert info["lap_completed"]
+    assert info["lap_count"] == 1
+    assert terminated
 
 def test_reward_accumulation(env):
+
     env.reset()
 
     env.car.position = pygame.Vector2(875, 348)
     env.car.angle = 180
     env.car.speed = 180.0
 
-    env.step(1)
+    _, first_reward, _, _, _ = env.step(1)
 
-    assert env.total_reward == 10.0
+    assert env.total_reward == pytest.approx(
+        first_reward
+    )
 
     env.car.position = pygame.Vector2(10, 10)
     env.car.speed = 0.0
 
-    _, _, _, _, info = env.step(0)
+    _, second_reward, _, _, info = env.step(0)
 
-    assert env.total_reward == -10.0
-    assert info["total_reward"] == -10.0
+    expected_total = first_reward + second_reward
+
+    assert second_reward == -30.0
+
+    assert env.total_reward == pytest.approx(
+        expected_total
+    )
+
+    assert info["total_reward"] == pytest.approx(
+        expected_total
+    )
+
 
 
 def test_max_steps_truncation():

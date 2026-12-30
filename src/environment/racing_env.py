@@ -1,3 +1,4 @@
+
 import gymnasium as gym
 import numpy as np
 import pygame
@@ -16,6 +17,8 @@ from src.simulation.track import Track
 from src.simulation.checkpoint import CheckpointManager
 from src.simulation.lidar import LidarSensor
 from src.simulation.observation import ObservationBuilder
+
+from src.rewards import RewardCalculator
 
 
 class RacingEnv(gym.Env):
@@ -38,7 +41,8 @@ class RacingEnv(gym.Env):
     def __init__(
         self,
         render_mode=None,
-        max_steps=3000
+        max_steps=3000,
+        reward_config=None
     ):
 
         super().__init__()
@@ -50,20 +54,14 @@ class RacingEnv(gym.Env):
             raise ValueError("Invalid render mode.")
 
         if max_steps <= 0:
-            raise ValueError(
-                "Maximum steps must be positive."
-            )
+            raise ValueError("Maximum steps must be positive.")
 
         self.render_mode = render_mode
         self.max_steps = max_steps
 
-        # Simulation components
         self.track = Track()
 
-        self.car = Car(
-            *self.track.start_position
-        )
-
+        self.car = Car(*self.track.start_position)
         self.car.angle = self.track.start_angle
 
         self.checkpoints = CheckpointManager(
@@ -76,7 +74,11 @@ class RacingEnv(gym.Env):
             self.lidar
         )
 
-        # Observation space
+        self.reward_calculator = RewardCalculator(
+            self.track,
+            reward_config
+        )
+
         self.observation_space = spaces.Box(
             low=0.0,
             high=1.0,
@@ -86,36 +88,30 @@ class RacingEnv(gym.Env):
             dtype=np.float32
         )
 
-        # Action space
         self.action_space = spaces.Discrete(
             len(self.ACTION_MAP)
         )
 
-        # Simulation configuration
         self.dt = 1.0 / 60.0
 
-        # Episode tracking
         self.current_step = 0
         self.total_reward = 0.0
+
+        self.last_reward = None
+
         self.collision = False
         self.episode_finished = True
 
-        # Rendering components
         self.screen = None
         self.clock = None
         self.font = None
-        self.window_closed = False
 
-    # -----------------------------------------
-    # ACTION MANAGEMENT
-    # -----------------------------------------
+        self.window_closed = False
 
     def decode_action(self, action):
 
         if not self.action_space.contains(action):
-            raise ValueError(
-                f"Invalid action: {action}"
-            )
+            raise ValueError(f"Invalid action: {action}")
 
         return self.ACTION_MAP[int(action)]
 
@@ -132,10 +128,6 @@ class RacingEnv(gym.Env):
             dt=self.dt
         )
 
-    # -----------------------------------------
-    # OBSERVATION AND INFORMATION
-    # -----------------------------------------
-
     def _get_observation(self):
 
         return self.observation_builder.build(
@@ -147,53 +139,62 @@ class RacingEnv(gym.Env):
 
         return {
             "speed": float(self.car.speed),
+
             "position": (
                 float(self.car.position.x),
                 float(self.car.position.y)
             ),
-            "angle": float(self.car.angle),
-            "current_step": self.current_step,
-            "total_reward": self.total_reward,
-            "next_checkpoint": self.checkpoints.next_checkpoint,
-            "checkpoints_passed": self.checkpoints.total_passed,
-            "lap_count": self.checkpoints.lap_count,
-            "collision": self.collision
-        }
 
-    # -----------------------------------------
-    # EPISODE RESET
-    # -----------------------------------------
+            "angle": float(self.car.angle),
+
+            "current_step": self.current_step,
+
+            "total_reward": self.total_reward,
+
+            "next_checkpoint":
+                self.checkpoints.next_checkpoint,
+
+            "checkpoints_passed":
+                self.checkpoints.total_passed,
+
+            "lap_count":
+                self.checkpoints.lap_count,
+
+            "collision": self.collision,
+
+            "reward_breakdown": self.last_reward
+        }
 
     def reset(self, *, seed=None, options=None):
 
         super().reset(seed=seed)
 
-        # Reset vehicle
         self.car.reset(
             self.track.start_position,
             self.track.start_angle
         )
 
-        # Reset checkpoint system
         self.checkpoints = CheckpointManager(
             self.track
         )
 
-        # Reset episode state
+        self.reward_calculator.reset()
+
         self.current_step = 0
         self.total_reward = 0.0
+
+        self.last_reward = None
+
         self.collision = False
         self.episode_finished = False
         self.window_closed = False
 
-        # Generate initial observation
         observation = self._get_observation()
 
-        # Generate diagnostic information
         info = self._get_info()
 
-        # Render initial frame
         if self.render_mode == "human":
+
             self.render()
 
             if self.window_closed:
@@ -201,66 +202,34 @@ class RacingEnv(gym.Env):
 
         return observation, info
 
-    # -----------------------------------------
-    # TEMPORARY REWARD SYSTEM
-    # -----------------------------------------
-
-    def _calculate_reward(
-        self,
-        checkpoint_passed,
-        lap_completed
-    ):
-
-        if self.collision:
-            return -20.0
-
-        reward = 0.0
-
-        if checkpoint_passed:
-            reward += 10.0
-
-        if lap_completed:
-            reward += 50.0
-
-        return reward
-
-    # -----------------------------------------
-    # SIMULATION STEP
-    # -----------------------------------------
-
     def step(self, action):
 
-        # Check window state
         if self.window_closed:
+
             raise gym.error.ResetNeeded(
                 "Window closed. Call reset() before step()."
             )
 
-        # Ensure an active episode
         if self.episode_finished:
+
             raise gym.error.ResetNeeded(
                 "Call reset() before step()."
             )
 
-        # Store previous simulation state
         previous_position = self.car.position.copy()
 
         previous_lap_count = (
             self.checkpoints.lap_count
         )
 
-        # Apply agent action
         self._apply_action(action)
 
-        # Update step counter
         self.current_step += 1
 
-        # Collision detection
         self.collision = self.track.check_collision(
             self.car
         )
 
-        # Checkpoint detection
         checkpoint_passed = False
 
         if not self.collision:
@@ -270,39 +239,44 @@ class RacingEnv(gym.Env):
                 self.car
             )
 
-        # Lap completion
         lap_completed = (
             self.checkpoints.lap_count
             > previous_lap_count
         )
 
-        # Calculate temporary reward
-        reward = self._calculate_reward(
-            checkpoint_passed,
-            lap_completed
+        # Updates LiDAR distances once per step.
+        observation = self._get_observation()
+
+        self.last_reward = (
+            self.reward_calculator.calculate(
+                previous_position=previous_position,
+                current_position=self.car.position,
+                speed=self.car.speed,
+                max_speed=self.car.max_speed,
+                dt=self.dt,
+                lidar_distances=self.lidar.distances,
+                checkpoint_passed=checkpoint_passed,
+                lap_completed=lap_completed,
+                collision=self.collision
+            )
         )
+
+        reward = self.last_reward["total"]
 
         self.total_reward += reward
 
-        # Natural episode termination
         terminated = bool(
             self.collision or lap_completed
         )
 
-        # External episode limit
         truncated = bool(
             self.current_step >= self.max_steps
         )
 
-        # Update episode state
         self.episode_finished = (
             terminated or truncated
         )
 
-        # Generate updated observation
-        observation = self._get_observation()
-
-        # Generate diagnostic information
         info = self._get_info()
 
         info["checkpoint_passed"] = bool(
@@ -313,13 +287,14 @@ class RacingEnv(gym.Env):
             lap_completed
         )
 
-        # Human mode rendering
         if self.render_mode == "human":
 
             self.render()
 
             if self.window_closed:
+
                 truncated = True
+
                 self.episode_finished = True
 
         return (
@@ -329,10 +304,6 @@ class RacingEnv(gym.Env):
             truncated,
             info
         )
-
-    # -----------------------------------------
-    # RENDERING INITIALIZATION
-    # -----------------------------------------
 
     def _initialize_rendering(self):
 
@@ -364,32 +335,23 @@ class RacingEnv(gym.Env):
 
         self.font = pygame.font.Font(None, 24)
 
-    # -----------------------------------------
-    # FRAME DRAWING
-    # -----------------------------------------
-
     def _draw_frame(self):
 
-        # Draw racing track
         self.track.draw(self.screen)
 
-        # Draw checkpoints
         self.checkpoints.draw(self.screen)
 
-        # Draw LiDAR rays
         self.lidar.draw(
             self.screen,
             self.car
         )
 
-        # Draw vehicle
         self.car.draw(self.screen)
 
-        # HUD information
         hud_items = [
             f"Speed: {self.car.speed:.1f}",
             f"Step: {self.current_step}",
-            f"Reward: {self.total_reward:.1f}",
+            f"Reward: {self.total_reward:.2f}",
             f"Laps: {self.checkpoints.lap_count}"
         ]
 
@@ -406,13 +368,35 @@ class RacingEnv(gym.Env):
                 (15 + index * 245, 15)
             )
 
-    # -----------------------------------------
-    # RENDER MODE CONTROLLER
-    # -----------------------------------------
+        if self.last_reward is not None:
+
+            components = self.last_reward["components"]
+
+            x = 385
+            y = 255
+
+            for name, value in components.items():
+
+                color = (
+                    (34, 197, 94)
+                    if value > 0
+                    else (239, 68, 68)
+                    if value < 0
+                    else WHITE
+                )
+
+                text = self.font.render(
+                    f"{name}: {value:+.3f}",
+                    True,
+                    color
+                )
+
+                self.screen.blit(text, (x, y))
+
+                y += 21
 
     def render(self):
 
-        # Headless mode
         if self.render_mode is None:
             return None
 
@@ -421,7 +405,6 @@ class RacingEnv(gym.Env):
 
         self._initialize_rendering()
 
-        # Handle window events
         if self.render_mode == "human":
 
             for event in pygame.event.get():
@@ -434,10 +417,8 @@ class RacingEnv(gym.Env):
 
                     return None
 
-        # Draw simulation frame
         self._draw_frame()
 
-        # Human mode
         if self.render_mode == "human":
 
             pygame.display.flip()
@@ -448,7 +429,6 @@ class RacingEnv(gym.Env):
 
             return None
 
-        # RGB array mode
         if self.render_mode == "rgb_array":
 
             frame = pygame.surfarray.array3d(
@@ -460,16 +440,13 @@ class RacingEnv(gym.Env):
                 (1, 0, 2)
             )
 
-    # -----------------------------------------
-    # RESOURCE CLEANUP
-    # -----------------------------------------
-
     def close(self):
 
         if (
             self.render_mode == "human"
             and self.screen is not None
         ):
+
             pygame.display.quit()
 
         self.screen = None
