@@ -1,0 +1,6 @@
+pygame==2.6.1
+numpy
+gymnasium
+stable-baselines3
+tensorboard
+pytest

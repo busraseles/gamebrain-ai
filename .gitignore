@@ -26,3 +26,11 @@ models/*.zip
 # Operating system files
 .DS_Store
 Thumbs.db
+
+# Reinforcement Learning training outputs
+models/
+logs/
+checkpoints/
+
+# Jupyter Notebook cache
+.ipynb_checkpoints/
